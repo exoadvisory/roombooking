@@ -21,15 +21,23 @@ jobs:
     timeout-minutes: 150
     steps:
       - name: Wait until 23:58:30 Singapore time
+        id: wait
         if: ${{ !inputs.test }}
         run: |
           now=$(date -u +%s)
+          hour=$(TZ=Asia/Singapore date +%-H)
+          # GitHub sometimes starts very late. After midnight it's too late for the 00:00 run:
+          # stop now (the booking script's 12:15am watchdog books late itself and emails the result).
+          if [ "$hour" -lt 12 ]; then
+            echo "Started at $(TZ=Asia/Singapore date '+%F %T') SGT, after midnight: skipping. The 12:15am fallback in the booking script covers tonight."
+            echo "late=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           target=$(TZ=Asia/Singapore date -d "$(TZ=Asia/Singapore date +%F) 23:58:30" +%s)
           wait=$(( target - now ))
           echo "Now $(TZ=Asia/Singapore date '+%F %T') SGT, waiting ${wait}s"
-          if [ "$wait" -lt -60 ]; then echo "::error::Started after midnight window, skipping"; exit 1; fi
           if [ "$wait" -gt 0 ]; then sleep "$wait"; fi
       - name: Run the midnight bookings
+        if: ${{ steps.wait.outputs.late != 'true' }}
         env:
           EXEC_URL: ${{ vars.EXEC_URL }}
           ALARM_SECRET: ${{ secrets.ALARM_SECRET }}
