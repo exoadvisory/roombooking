@@ -367,7 +367,7 @@ function refreshPick() {
   // Temasek + Sentosa at the same time → offer "Room connection" (ticked; untick in one tap)
   const names = segs.map(x => x.room.name), canConnect = S.choice !== 'split' && names.indexOf('Temasek') >= 0 && names.indexOf('Sentosa') >= 0;
   S.canConnect = canConnect;
-  $('connLine').innerHTML = canConnect ? `<ul class="ticks conn"><li><input type="checkbox" id="connTick"${S.connect ? ' checked' : ''}><label for="connTick">🔗 Room connection (Temasek ↔ Sentosa)</label></li></ul>` : '';
+  $('connLine').innerHTML = canConnect ? `<ul class="ticks conn"><li><input type="checkbox" id="connTick"${S.connect ? ' checked' : ''}><label for="connTick">Room connection (Temasek ↔ Sentosa)</label></li></ul>` : '';
   if (canConnect) $('connTick').onchange = e => { S.connect = e.target.checked; };
   if ($('seatSum')) { const seats = S.choice === 'rooms' ? segs.reduce((n, x) => n + x.room.seats, 0) : 0;
     $('seatSum').textContent = S.choice === 'rooms' ? `Seats ticked: ${seats} for ${r.pax} people${seats >= r.pax ? ' ✓' : ' (not enough yet)'}` : '';
@@ -452,7 +452,7 @@ $('subject').addEventListener('input', moreSum);
 fillSelects(); setupMic(); initGis();
 
 /* ---------- stay up to date: reload once if a newer page is published ---------- */
-const PAGE_VER = '2026-12-03a';
+const PAGE_VER = '2026-12-03b';
 function checkVersion() {
   if (document.querySelector('.spin')) return;
   fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => {
