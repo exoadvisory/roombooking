@@ -90,6 +90,7 @@ textarea#said{min-height:84px}
 .combo.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink) inset}
 .combo small{color:var(--muted)}
 .ticks{list-style:none;margin:8px 0 0;padding:0}
+.ticks.conn li{border:1px solid var(--line);border-radius:12px;background:#fff;padding:10px 12px}.ticks.conn small{font-size:12px}
 .ticks li{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid var(--line)}
 .ticks input{width:22px;height:22px;min-height:0;padding:0;-webkit-appearance:checkbox;appearance:auto;accent-color:var(--ink);flex:none}
 .ticks label{margin:0;flex:1;color:var(--ink);font-size:15px}
@@ -144,6 +145,7 @@ textarea#said{min-height:84px}
       <h2 id="chooseTitle">Pick a room</h2>
       <div id="chooseNotes"></div>
       <div id="chooseBody"></div>
+      <div id="connLine"></div>
       <div id="acctLine"></div>
       <div id="bookMsg"></div>
     </section>
@@ -316,7 +318,7 @@ function renderOptions(r) {
   $('chooseTitle').textContent = niceDate(r.date) + ' · ' + span + ' · ' + r.pax + (r.pax === 1 ? ' person' : ' people');
   $('chooseNotes').innerHTML = r.notes.map(n => `<div class="note">ℹ️ ${esc(n)}</div>`).join('') +
     (r.queued ? `<div class="note">📅 This date opens for booking on <b>${esc(niceDate(r.opensOn))} at 12am</b>. I'll book it automatically then and email you the result.</div>` : '');
-  S.choice = r.def; S.rooms = r.groups ? r.groups.suggest.slice() : [];
+  S.choice = r.def; S.rooms = r.groups ? r.groups.suggest.slice() : []; S.connect = true;   // Room connection: ticked by default
   if (S.choice !== 'room') S.pick = '';
   let html = '';
   if (r.singles.length) {
@@ -362,6 +364,11 @@ function refreshPick() {
   $('chooseBody').querySelectorAll('[data-choice="combo"]').forEach(el => el.classList.toggle('on', S.choice === 'combo'));
   if (S.choice !== 'rooms') $('chooseBody').querySelectorAll('[data-tick]').forEach(el => { el.checked = false; });
   const segs = currentSegs();
+  // Temasek + Sentosa at the same time → offer "Room connection" (ticked; untick in one tap)
+  const names = segs.map(x => x.room.name), canConnect = S.choice !== 'split' && names.indexOf('Temasek') >= 0 && names.indexOf('Sentosa') >= 0;
+  S.canConnect = canConnect;
+  $('connLine').innerHTML = canConnect ? `<ul class="ticks conn"><li><input type="checkbox" id="connTick"${S.connect ? ' checked' : ''}><label for="connTick">🔗 Room connection (Temasek ↔ Sentosa)</label></li></ul>` : '';
+  if (canConnect) $('connTick').onchange = e => { S.connect = e.target.checked; };
   if ($('seatSum')) { const seats = S.choice === 'rooms' ? segs.reduce((n, x) => n + x.room.seats, 0) : 0;
     $('seatSum').textContent = S.choice === 'rooms' ? `Seats ticked: ${seats} for ${r.pax} people${seats >= r.pax ? ' ✓' : ' (not enough yet)'}` : '';
     $('seatSum').classList.toggle('short', S.choice === 'rooms' && seats < r.pax); }
@@ -383,7 +390,7 @@ function roomGrid(list, queued) {
 function renderPicks() { $('chooseBody').querySelectorAll('[data-room]').forEach(el => el.classList.toggle('on', el.dataset.room === (S.pick || ''))); }
 function doBook() {
   const b = $('go'); busy(b, true, 'Booking…'); $('bookMsg').innerHTML = '';
-  api('book', Object.assign(req(), { choice: S.choice, room: S.choice === 'room' ? S.pick : '', rooms: S.choice === 'rooms' ? S.rooms : [] })).then(r => {
+  api('book', Object.assign(req(), { choice: S.choice, room: S.choice === 'room' ? S.pick : '', rooms: S.choice === 'rooms' ? S.rooms : [], connect: S.canConnect ? S.connect !== false : false })).then(r => {
     S.mode = 'done'; b.disabled = false; b.innerHTML = '➕ Book another';
     if (!r.ok) { $('bookMsg').innerHTML = `<div class="err">${esc(errText(r))}</div>`; if (r.results) showResults(r); resetGo(); return; }
     if (r.queued) { $('bookMsg').innerHTML = `<div class="okmsg">📅 Queued. I'll book it on ${esc(niceDate(r.opensOn))} at 12am and email you.</div>`; }
@@ -445,7 +452,7 @@ $('subject').addEventListener('input', moreSum);
 fillSelects(); setupMic(); initGis();
 
 /* ---------- stay up to date: reload once if a newer page is published ---------- */
-const PAGE_VER = '2026-11-26a';
+const PAGE_VER = '2026-12-03a';
 function checkVersion() {
   if (document.querySelector('.spin')) return;
   fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => {
